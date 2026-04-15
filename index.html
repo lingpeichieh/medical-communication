@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>護理溝通完整題庫 (60題)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', 'Noto Sans TC', sans-serif; background-color: #FFFFFF; color: #1F1F1F; overflow-x: hidden; touch-action: manipulation; }
+        .card-container { perspective: 1000px; width: 100%; max-width: 450px; height: 320px; position: relative; }
+        .card-inner {
+            position: relative; width: 100%; height: 100%; text-align: center;
+            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-style: preserve-3d; cursor: pointer;
+        }
+        .card-inner.is-flipped { transform: rotateY(180deg); }
+        .card-face {
+            position: absolute; width: 100%; height: 100%; backface-visibility: hidden;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 2rem; border-radius: 1.5rem; border: 1px solid #E5E7EB;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.04);
+        }
+        .card-front { background-color: #F9FAFB; }
+        .card-back { background-color: #F0F7FF; transform: rotateY(180deg); color: #1A56DB; }
+        
+        .feedback-overlay {
+            position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+            font-size: 8rem; font-weight: bold; z-index: 50; pointer-events: none;
+            opacity: 0; transform: scale(0.5);
+        }
+        .animate-feedback { animation: feedbackPop 0.5s ease-out forwards; }
+        @keyframes feedbackPop {
+            0% { opacity: 0; transform: scale(0.4); }
+            30% { opacity: 0.9; transform: scale(1.1); }
+            100% { opacity: 0; transform: scale(1.3); }
+        }
+
+        .badge {
+            position: absolute; top: 1rem; right: 1rem; width: 28px; height: 28px;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-size: 12px; font-weight: bold; opacity: 0; transition: all 0.3s;
+        }
+        .badge.show { opacity: 1; }
+        .badge-correct { background-color: #DCFCE7; color: #16A34A; }
+        .badge-wrong { background-color: #FEE2E2; color: #DC2626; }
+        .badge-skipped { background-color: #F3F4F6; color: #6B7280; }
+
+        .btn-circle {
+            width: 64px; height: 64px; border-radius: 50%; display: flex;
+            align-items: center; justify-content: center; transition: all 0.2s;
+            border: 1px solid #E5E7EB; background: white;
+        }
+        .btn-circle:active { transform: scale(0.9); background: #F3F4F6; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between py-10 px-6">
+
+    <div class="w-full max-w-[450px] space-y-4">
+        <div class="flex justify-between items-end">
+            <div>
+                <span id="current-mode" class="text-[10px] font-black text-blue-500 uppercase tracking-widest block mb-1">精進模式</span>
+                <span class="text-2xl font-bold tracking-tighter" id="counter">1 / --</span>
+            </div>
+            <div class="flex gap-1.5">
+                <div class="text-center px-2">
+                    <p class="text-[9px] font-bold text-gray-400 uppercase">學會</p>
+                    <p id="learned-stat" class="font-bold text-green-600">0</p>
+                </div>
+                <div class="text-center px-2 border-l">
+                    <p class="text-[9px] font-bold text-gray-400 uppercase">不熟</p>
+                    <p id="wrong-stat" class="font-bold text-red-600">0</p>
+                </div>
+                <div class="text-center px-2 border-l">
+                    <p class="text-[9px] font-bold text-gray-400 uppercase">跳過</p>
+                    <p id="skip-stat" class="font-bold text-gray-500">0</p>
+                </div>
+            </div>
+        </div>
+        <div class="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden">
+            <div id="progress-fill" class="h-full bg-black transition-all duration-500" style="width: 0%"></div>
+        </div>
+    </div>
+
+    <div class="card-container">
+        <div id="feedback" class="feedback-overlay"></div>
+        <div id="card" class="card-inner">
+            <div class="card-face card-front">
+                <div id="badge-front" class="badge"></div>
+                <span class="text-[10px] font-black text-gray-300 uppercase tracking-widest mb-6">護理溝通完整題庫</span>
+                <p id="question" class="text-lg font-medium leading-relaxed text-gray-800 px-4"></p>
+            </div>
+            <div class="card-face card-back">
+                <span class="text-[10px] font-black text-blue-300 uppercase tracking-widest mb-6">正確答案</span>
+                <p id="answer" class="text-xl font-bold px-4"></p>
+            </div>
+        </div>
+    </div>
+
+    <div class="w-full max-w-[450px] flex flex-col items-center gap-8">
+        <div class="flex items-center gap-6">
+            <button id="mark-wrong" class="btn-circle shadow-sm">
+                <svg class="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+            
+            <button id="mark-skip" class="flex flex-col items-center group">
+                <div class="w-12 h-12 rounded-full border border-gray-200 flex items-center justify-center bg-gray-50 group-active:scale-95 transition-all">
+                    <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path></svg>
+                </div>
+                <span class="text-[9px] font-black text-gray-400 mt-2 tracking-tighter">SKIP</span>
+            </button>
+
+            <button id="mark-correct" class="btn-circle shadow-sm">
+                <svg class="w-8 h-8 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+            </button>
+        </div>
+        
+        <div class="flex gap-10 items-center text-[10px] font-black text-gray-300 uppercase tracking-widest">
+            <button id="prev" class="hover:text-black">PREV</button>
+            <button id="restart" class="hover:text-red-500 border-x px-6">RESET</button>
+            <button id="next" class="hover:text-black">NEXT</button>
+        </div>
+    </div>
+
+    <script>
+        const allData = [
+            ["溝通的定義中，傳遞想法或感受的過程被稱為什麼？", "分享或傳遞想法或感受"],
+            ["溝通可以滿足人類的身體、心理社會、情緒以及哪方面的需求？", "靈性需求"],
+            ["在溝通的定義中，傳送、接收、解釋及對訊息做出反應的「行為」被稱作什麼？", "過程 (Process)"],
+            ["溝通的「內容 (Content)」包含實際的主題、言語、手勢以及訊息的什麼？", "實質內容 (Substance)"],
+            ["個人在內心與自己進行的對話或思考，屬於哪一種溝通層次？", "內在溝通 (Intrapersonal communication)"],
+            ["發生在兩人或多人之間，涉及訊息交換的溝通層次稱為？", "人際溝通 (Interpersonal communication)"],
+            ["在團隊或組織內部進行的互動，屬於哪一個層次的溝通？", "團體溝通 (Group communication)"],
+            ["在伯儂（Berlo）溝通模式中，發訊者內心的想法、經驗與感覺統稱為？", "想法經驗 (Referent)"],
+            ["伯儂溝通模式中，負責將訊息傳遞出去的角色是？", "發訊者 (Sender)"],
+            ["伯儂溝通模式中，溝通的具體核心產物稱為？", "訊息 (Message)"],
+            ["溝通模式中，訊息傳遞所媒介的「途徑」稱作什麼？", "頻道 (Channel)"],
+            ["語言（Verbal）與非語言（Nonverbal）在溝通模式中屬於哪一個組成分子？", "途徑 (Channel)"],
+            ["在溝通模式中，接收並解讀訊息的人是？", "收訊者 (Receiver)"],
+            ["收訊者對訊息產生的反應，並回傳給發訊者的過程稱為？", "回饋 (Feedback)"],
+            ["溝通發生的物理背景或社會背景，在模式中被稱為什麼？", "環境 (Environment)"],
+            ["「交往分析論」中，模仿父母的行為、價值觀與判斷的自我型態是？", "父母型自我 (Parent Ego)"],
+            ["交往分析論中，表現出理智、邏輯與客觀資訊處理的自我型態是？", "成人型自我 (Adult Ego)"],
+            ["交往分析論中，代表天生衝動、情緒反應與創造力的自我型態是？", "兒童型自我 (Child Ego)"],
+            ["當發訊者與收訊者的溝通線呈平行狀，且溝通能持續進行時，稱為什麼？", "互補式溝通 (Complementary Communication)"],
+            ["互補式溝通的案例中，護理師與病人的溝通通常能達到什麼樣的效果？", "使溝通互補且持續進行"],
+            ["當發訊者與收訊者的溝通呈交錯狀，導致溝通障礙無法繼續時，稱作什麼？", "交叉式溝通 (Cross Communication)"],
+            ["「交叉式溝通」最容易引發的後果包含衝突、誤會或什麼？", "口角"],
+            ["溝通時話中有話、口是心非，牽動兩種自我狀態的情形稱為什麼？", "含糊不清的溝通 (曖昧溝通)"],
+            ["曖昧溝通中，發訊者通常包含「表面」與「_____」兩種心態？", "內心隱藏"],
+            ["領域論中，人類會根據距離的表現出喜、惡、親近或什麼樣的感覺？", "疏離"],
+            ["在領域論的個體距離中，「親密的距離」範圍是多少英呎？", "0～1.5 呎"],
+            ["「親密的距離」換算成公分大約是多少？", "0～45 公分"],
+            ["在領域論的個體距離中，「個人的距離」範圍是多少英呎？", "1.5～4 呎"],
+            ["「個人的距離」換算成公分大約是多少？", "45～120 公分"],
+            ["在領域論的個體距離中，「社交的距離」範圍是多少英呎？", "4～12 呎"],
+            ["「社交的距離」換算成公分大約是多少？", "120～360 公分"],
+            ["在領域論的個體距離中，「公眾的距離」範圍是多少英呎？", "12～25 呎"],
+            ["「公眾的距離」換算成公分大約是多少？", "360～750 公分"],
+            ["言語溝通（Verbal）中，語音的速度與抑揚頓挫稱為什麼？", "步調與音調 (Pace and Intonation)"],
+            ["言語溝通時，為了確保對方能理解，訊息應保持明確且什麼？", "簡單化 (Simplicity)"],
+            ["形容語言溝通應「簡明扼要」的原則是？", "清晰與簡潔 (Clarity and Brevity)"],
+            ["選擇在適當的時間傳遞合適的訊息，體現了哪項語言溝通原則？", "時機與相關性 (Timing and Relevance)"],
+            ["護理師根據病人的情緒反應調整溝通內容，這符合哪項語言溝通原則？", "適應性 (Adaptability)"],
+            ["溝通時展現專業知識與誠實，能增加發訊者的什麼？", "可信度 (Credibility)"],
+            ["言語溝通中，適度使用什麼可以緩解壓力，但需注意其合適性？", "幽默 (Humor)"],
+            ["根據研究，非語言訊息往往傳達了更多什麼樣的訊息？", "真實感受"],
+            ["個人的衣著、整潔程度在溝通中屬於哪種非語言因素？", "外觀 (Appearance)"],
+            ["身體擺放的方式或移動，在非語言溝通中稱為？", "姿勢 (Posture)"],
+            ["非語言溝通中，最能直接反映情緒變化的指標是？", "面部表情 (Facial expressions)"],
+            ["在護理實務中，透過肢體接觸傳遞關懷的方式稱為？", "觸摸 (Touch)"],
+            ["溝通時，「一致性 (Congruence)」是指言語訊息與哪種訊息必須相符？", "非語言訊息"],
+            ["不同的成長階段會影響理解能力，這屬於溝通影響因素中的？", "發展 (Development)"],
+            ["溝通中，男性與女性可能存在不同的表達習慣，這屬於哪項影響因素？", "性別 (Gender)"],
+            ["每個人對事物的看法與重要性排序不同，這屬於溝通影響因素中的？", "價值觀與知覺 (Values and Perceptions)"],
+            ["人們傾向於保護自己的隱私空間，這與溝通中的哪項因素有關？", "個人空間與領域感 (Personal Space and Territoriality)"],
+            ["溝通者在社會中所處的地位及彼此的關聯，屬於溝通影響因素中的？", "角色與關係 (Roles and Relationships)"],
+            ["發訊者表現出的尊重、接納或同理心，屬於溝通影響因素中的？", "人際態度 (Interpersonal Attitudes)"],
+            ["當言語與非語言行為不一致時，會導致收訊者產生什麼感覺？", "不信任或困惑"],
+            ["在伯儂模式中，溝通的哪一個組成分子負責將想法「編碼」？", "發訊者 (Sender)"],
+            ["在溝通模式中，哪一個步驟確保了溝通是一個「雙向」的過程？", "回饋 (Feedback)"],
+            ["「互補式溝通」圖示中，若發訊者從 A 發出至 A，收訊者也應從何處回覆？", "A 回覆至 A"],
+            ["「交叉式溝通」圖示中，若發訊者由 P 對 C 說話，而收訊者卻由何處回覆導致衝突？", "P 對 P 或 A 對 A (非預期的回覆路徑)"],
+            ["言語溝通的「時機與合宜性」中，「時機」指的是什麼？", "溝通發生的時刻是否恰當"],
+            ["「交往分析論」中，P-A-C 分別代表的三種自我狀態是什麼？", "父母、成人、兒童 (Parent, Adult, Child)"],
+            ["對於正在承受劇烈疼痛的病人進行衛教，最可能違反哪項言語溝通原則？", "時機與相關性 (Timing and Relevance)"]
+        ];
+
+        let index = 0;
+        let stats = {}; 
+        let currentQueue = allData.map((d, i) => ({ q: d[0], a: d[1], origIdx: i }));
+
+        const card = document.getElementById('card');
+        const feedback = document.getElementById('feedback');
+        const badgeFront = document.getElementById('badge-front');
+
+        function updateDisplay() {
+            card.classList.remove('is-flipped');
+            setTimeout(() => {
+                const item = currentQueue[index];
+                document.getElementById('question').textContent = item.q;
+                document.getElementById('answer').textContent = item.a;
+                document.getElementById('counter').textContent = `${index + 1} / ${currentQueue.length}`;
+                document.getElementById('progress-fill').style.width = `${((index + 1) / currentQueue.length) * 100}%`;
+                
+                const vals = Object.values(stats);
+                document.getElementById('learned-stat').textContent = vals.filter(v => v === 'learned').length;
+                document.getElementById('wrong-stat').textContent = vals.filter(v => v === 'wrong').length;
+                document.getElementById('skip-stat').textContent = vals.filter(v => v === 'skipped').length;
+
+                const status = stats[item.origIdx];
+                badgeFront.className = 'badge';
+                if (status === 'learned') {
+                    badgeFront.classList.add('badge-correct', 'show');
+                    badgeFront.innerHTML = 'O';
+                } else if (status === 'wrong') {
+                    badgeFront.classList.add('badge-wrong', 'show');
+                    badgeFront.innerHTML = 'X';
+                } else if (status === 'skipped') {
+                    badgeFront.classList.add('badge-skipped', 'show');
+                    badgeFront.innerHTML = '→';
+                }
+            }, 150);
+        }
+
+        function triggerFeedback(type) {
+            let symbol = '';
+            let colorClass = '';
+            if (type === 'learned') { symbol = 'O'; colorClass = 'text-green-500'; }
+            else if (type === 'wrong') { symbol = 'X'; colorClass = 'text-red-500'; }
+            else { symbol = '→'; colorClass = 'text-gray-400'; }
+
+            feedback.textContent = symbol;
+            feedback.className = `feedback-overlay animate-feedback ${colorClass}`;
+            feedback.addEventListener('animationend', () => {
+                feedback.className = 'feedback-overlay';
+            }, { once: true });
+        }
+
+        function mark(type) {
+            const item = currentQueue[index];
+            stats[item.origIdx] = type;
+            triggerFeedback(type);
+            
+            setTimeout(() => {
+                if (index < currentQueue.length - 1) {
+                    index++;
+                    updateDisplay();
+                } else {
+                    finishSession();
+                }
+            }, 450);
+        }
+
+        function finishSession() {
+            const wrongIdxs = currentQueue.filter(d => stats[d.origIdx] === 'wrong').map(d => d.origIdx);
+            const skipIdxs = currentQueue.filter(d => stats[d.origIdx] === 'skipped').map(d => d.origIdx);
+            const needReview = [...new Set([...wrongIdxs, ...skipIdxs])];
+
+            if (needReview.length > 0) {
+                if (confirm(`本輪結束！\n不熟：${wrongIdxs.length} 題\n跳過：${skipIdxs.length} 題\n\n是否進入「複習模式」針對這些題目進行強化？`)) {
+                    currentQueue = needReview.map(i => ({ q: allData[i][0], a: allData[i][1], origIdx: i }));
+                    index = 0;
+                    document.getElementById('current-mode').textContent = "複習模式";
+                    document.getElementById('current-mode').classList.replace('text-blue-500', 'text-red-500');
+                    updateDisplay();
+                    return;
+                }
+            } else {
+                alert("恭喜！您已成功掌握本文件內的所有知識點！");
+            }
+            resetAll();
+        }
+
+        function resetAll() {
+            stats = {}; index = 0;
+            currentQueue = allData.map((d, i) => ({ q: d[0], a: d[1], origIdx: i }));
+            document.getElementById('current-mode').textContent = "精進模式";
+            document.getElementById('current-mode').classList.replace('text-red-500', 'text-blue-500');
+            updateDisplay();
+        }
+
+        card.onclick = () => card.classList.toggle('is-flipped');
+        document.getElementById('mark-correct').onclick = () => mark('learned');
+        document.getElementById('mark-wrong').onclick = () => mark('wrong');
+        document.getElementById('mark-skip').onclick = () => mark('skipped');
+        document.getElementById('next').onclick = () => { if (index < currentQueue.length - 1) { index++; updateDisplay(); } };
+        document.getElementById('prev').onclick = () => { if (index > 0) { index--; updateDisplay(); } };
+        document.getElementById('restart').onclick = () => { if(confirm("確定要重置進度並回到第一題嗎？")) resetAll(); };
+
+        updateDisplay();
+    </script>
+</body>
+</html>
